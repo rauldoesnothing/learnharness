@@ -50,10 +50,23 @@ contextBridge.exposeInMainWorld("lh", {
 	// uploads, copies, or DOM File IPC to main; sandbox/isolation stay on.
 	getPathForFile: (file) => webUtils.getPathForFile(file),
 	chooseAttachmentFolder: () => ipcRenderer.invoke("lh:attachment:pick", "folder"),
+	openPluginsFolder: () => ipcRenderer.invoke("lh:plugins:open-folder"),
 	...(process.argv?.includes("--lh-web-subscriptions") ? {
 		subscriptionTransport: "web",
 		openSubscriptionBrowser: (action) => ipcRenderer.invoke("lh:subscriptions:web-browser", action),
 	} : {}),
+	mobile: {
+		status: () => ipcRenderer.invoke("lh:mobile:control", { op:"status" }),
+		start: (options = {}) => ipcRenderer.invoke("lh:mobile:control", { op:"start", address:options.address }),
+		stop: () => ipcRenderer.invoke("lh:mobile:control", { op:"stop" }),
+		createPairing: (options = {}) => ipcRenderer.invoke("lh:mobile:control", { op:"createPairing", address:options.address }),
+		revoke: (id) => ipcRenderer.invoke("lh:mobile:control", { op:"revoke", id }),
+		onChange: (cb) => {
+			const listener = () => cb();
+			ipcRenderer.on("lh:mobile:changed", listener);
+			return () => ipcRenderer.removeListener("lh:mobile:changed", listener);
+		},
+	},
 	chatgpt: {
 		status: () => ipcRenderer.invoke("lh:chatgpt:control", { op: "status" }),
 		login: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "login", id }),
@@ -63,7 +76,7 @@ contextBridge.exposeInMainWorld("lh", {
 		logout: (id) => ipcRenderer.invoke("lh:chatgpt:control", { op: "logout", id }),
 		consent: (enabled) => ipcRenderer.invoke("lh:chatgpt:control", { op: "consent", enabled }),
 		onChange: (cb) => {
-			const listener = () => cb();
+			const listener = (_event, notifyCatalogReaders) => cb(notifyCatalogReaders);
 			ipcRenderer.on("lh:chatgpt:changed", listener);
 			return () => ipcRenderer.removeListener("lh:chatgpt:changed", listener);
 		},
